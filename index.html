@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnowGlass Pro - 持续起雾版</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #0a0e14; font-family: sans-serif; }
+        #container { position: relative; width: 100%; height: 100%; }
+        #mainCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #inputVideo { display: none; }
+        
+        /* UI 面板 */
+        #uiPanel {
+            position: absolute; top: 20px; right: 20px; 
+            display: flex; 
+            width: 300px; 
+            padding: 16px; 
+            flex-direction: column; 
+            align-items: center; 
+            gap: 24px;
+            border-radius: 8px; 
+            background: rgba(255, 255, 255, 0.20);
+            backdrop-filter: blur(10px); 
+            z-index: 10; color: #fff; 
+        }
+
+        .main-title {
+            color: #5A5A5A;
+            text-align: center;
+            font-family: 'Outfit', sans-serif;
+            font-size: 19px;
+            font-weight: 300;
+            line-height: 90%;
+            letter-spacing: -0.57px;
+            margin-bottom: 12px;
+            width: 100%;
+        }
+
+        .ui-row { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            align-self: stretch;
+            font-size: 14px; 
+        }
+
+        .row-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #5A5A5A;
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 400;
+        }
+
+        .row-icon { width: 16px; height: 16px; fill: #5A5A5A; opacity: 0.8; }
+
+        /* 组件样式 */
+        .switch-container { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .switch-track {
+            width: 36px; height: 20px; background: #D9D9D9; border-radius: 20px;
+            position: relative; transition: background 0.3s;
+        }
+        .switch-track.active { background: #1a1a1a; }
+        .switch-knob {
+            width: 16px; height: 16px; background: white; border-radius: 50%;
+            position: absolute; top: 2px; left: 2px; transition: left 0.3s;
+        }
+        .switch-track.active .switch-knob { left: 18px; }
+
+        .segmented-control {
+            display: flex; height: 28px; padding: 3px; border-radius: 4px;
+            border: 1px solid rgba(77, 107, 153, 0.18); background: rgba(255,255,255,0.1);
+        }
+        .segment-btn {
+            padding: 4px 12px; font-size: 12px; color: #5A5A5A; cursor: pointer;
+            background: transparent; border: none; font-family: 'Outfit', sans-serif;
+        }
+        .segment-btn.active { background: rgba(90, 90, 90, 0.2); font-weight: 600; }
+
+        .timer-tag {
+            background: rgba(90, 90, 90, 0.1); border-radius: 2px;
+            padding: 2px 6px; color: #5A5A5A; font-size: 12px; font-family: 'Outfit', sans-serif;
+        }
+
+        #snowEmojiInput { background: transparent; border: none; width: 24px; text-align: center; }
+
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #8ab4f8; z-index: 100; }
+    </style>
+</head>
+<body>
+
+<div id="loading">正在初始化冬季装置...</div>
+
+<div id="container">
+    <video id="inputVideo" playsinline></video>
+    <canvas id="mainCanvas"></canvas>
+
+    <div id="uiPanel">
+        <div class="main-title">VapourTouch</div>
+        
+        <div class="ui-row">
+            <div class="row-label">
+                <svg class="row-icon" viewBox="0 0 16 16"><path d="M14.183 10.0.9505 7.57895L14.183 10.0405ZM13.563 4.49695C13.712 4.3911 13.8872 4.32813 14.0695 4.31489C14.2518 4.30164 14.4343 4.33862 14.5971 4.42181C14.7599 4.505 14.8967 4.63122 14.9928 4.78675C15.0888 4.94227 15.1404 5.12116 15.142 5.30395L15.183 10.032C15.1845 10.2189 15.1336 10.4026 15.0359 10.5621C14.9383 10.7216 14.798 10.8506 14.6308 10.9343C14.4636 11.018 14.2762 11.0532 14.09 11.0358C13.9039 11.0184 13.7263 10.9492 13.5775 10.836L10.3445 8.37445C10.2197 8.27943 10.119 8.1564 10.0506 8.01528C9.98212 7.87417 9.94783 7.71894 9.95046 7.56212C9.95309 7.40531 9.99256 7.25131 10.0657 7.11257C10.1388 6.97383 10.2436 6.85424 10.3715 6.76345L13.563 4.49695Z"/><path d="M2.25 4C2.11739 4 1.99021 4.05268 1.89645 4.14645C1.80268 4.24021 1.75 4.36739 1.75 4.5V11.0215C1.75 11.1541 1.80268 11.2813 1.89645 11.3751C1.99021 11.4688 2.11739 11.5215 2.25 11.5215H9.38C9.51261 11.5215 9.63978 11.4688 9.73355 11.3751C9.82732 11.2813 9.88 11.1541 9.88 11.0215V4.5C9.88 4.36739 9.82732 4.24021 9.73355 4.14645C9.63978 4.05268 9.51261 4 9.38 4H2.25ZM2.25 3H9.38C9.77782 3 10.1594 3.15804 10.4407 3.43934C10.722 3.72064 10.88 4.10218 10.88 4.5V11.0215C10.88 11.4193 10.722 11.8009 10.4407 12.0822C10.1594 12.3635 9.77782 12.5215 9.38 12.5215H2.25C1.85218 12.5215 1.47064 12.3635 1.18934 12.0822C0.908035 11.8009 0.75 11.4193 0.75 11.0215V4.5C0.75 4.10218 0.908035 3.72064 1.18934 3.43934C1.47064 3.15804 1.85218 3 2.25 3Z"/></svg>
+                <span>Camera</span>
+            </div>
+            <div class="switch-container" id="cameraSwitch">
+                <div class="switch-track" id="cameraSwitchTrack"><div class="switch-knob"></div></div>
+            </div>
+        </div>
+
+        <div class="ui-row">
+            <div class="row-label">
+                <svg class="row-icon" viewBox="0 0 16 16"><path d="M14.1454 10.9987L12.2432 9.90048L13.9874 9.3555C14.2403 9.2765 14.3812 9.00745 14.3022 8.7546C14.2232 8.50175 13.9542 8.36079 13.7013 8.43981L11.1137 9.24831L8.95935 8.0045L11.0708 6.78544L13.7013 7.60735C13.7489 7.62223 13.7971 7.62931 13.8445 7.6293C14.0487 7.6293 14.2381 7.49779 14.3022 7.29255C14.3812 7.03968 14.2403 6.77065 13.9874 6.69165L12.2004 6.13327L14.1289 5.01982C14.3584 4.88735 14.437 4.594 14.3045 4.36457C14.172 4.13514 13.8787 4.05654 13.6492 4.18899L11.7471 5.28722L12.1472 3.50426C12.2052 3.24576 12.0427 2.9892 11.7842 2.93119C11.5256 2.87315 11.2691 3.03571 11.2111 3.29419L10.6175 5.93937L8.46679 7.18109V4.75279L10.4902 2.88901C10.6851 2.70953 10.6975 2.40607 10.518 2.21121C10.3386 2.01635 10.0351 2.00391 9.84025 2.18338L8.46679 3.44847V1.44891C8.46679 1.184 8.25203 0.969238 7.98712 0.969238C7.72221 0.969238 7.50744 1.184 7.50744 1.44891V3.42471L6.15978 2.18338C5.96494 2.0039 5.66145 2.01635 5.48198 2.21121C5.30251 2.40607 5.31496 2.70953 5.50982 2.88901L7.50741 4.72902V7.16625L5.392 5.94492L4.79838 3.29975C4.74037 3.04126 4.48376 2.87874 4.22532 2.93675C3.96682 2.99476 3.8043 3.25132 3.86231 3.50982L4.26243 5.29277L2.35073 4.18904C2.12127 4.05659 1.82793 4.13519 1.69549 4.36462C1.56302 4.59404 1.64164 4.8874 1.87106 5.01987L3.80912 6.13881L2.02207 6.69718C1.76922 6.77618 1.62828 7.04521 1.70728 7.29808C1.77141 7.50332 1.96072 7.63483 2.16498 7.63483C2.21236 7.63483 2.26057 7.62775 2.30818 7.61288L4.93867 6.79097L7.04062 8.00453L4.89581 9.24285L2.3082 8.43434C2.0553 8.35532 1.7863 8.49626 1.70729 8.74913C1.62829 9.002 1.76922 9.27103 2.02209 9.35004L3.76627 9.89501L1.85454 10.9987C1.62511 11.1312 1.54651 11.4246 1.67898 11.654C1.76783 11.8079 1.92905 11.8939 2.09482 11.8939C2.17619 11.8939 2.25868 11.8732 2.33421 11.8296L4.27229 10.7106L3.86233 12.5374C3.80432 12.7959 3.96685 13.0525 4.22533 13.1105C4.2607 13.1184 4.296 13.1222 4.33081 13.1222C4.5503 13.1222 4.74834 12.9706 4.7984 12.7475L5.40185 10.0584L7.50741 8.84278V11.3292L5.5098 13.1692C5.31494 13.3487 5.30249 13.6521 5.48197 13.847C5.57654 13.9497 5.70551 14.0017 5.83491 14.0017C5.95107 14.0017 6.06759 13.9597 6.15976 13.8748L7.50743 12.6335V14.544C7.50743 14.8089 7.72219 15.0237 7.9871 15.0237C8.25201 15.0237 8.46678 14.8089 8.46678 14.544V12.6097L9.84023 13.8748C10.0351 14.0543 10.3385 14.0418 10.518 13.847C10.6975 13.6521 10.685 13.3487 10.4902 13.1692L8.46678 11.3054V8.82789L10.6077 10.0639L11.2111 12.753C11.2612 12.9761 11.4592 13.1277 11.6787 13.1277C11.7135 13.1277 11.7488 13.1239 11.7842 13.116C12.0427 13.058 12.2052 12.8014 12.1472 12.5429L11.7372 10.7161L13.6658 11.8296C13.7413 11.8732 13.8238 11.8939 13.9052 11.8939C14.0709 11.8939 14.2322 11.8079 14.321 11.654C14.4535 11.4245 14.3749 11.1312 14.1454 10.9987Z"/></svg>
+                <span>Breath</span>
+            </div>
+            <div class="segmented-control">
+                <button class="segment-btn active" id="btnLow">Low</button>
+                <button class="segment-btn" id="btnHigh">High</button>
+            </div>
+        </div>
+
+        <div class="ui-row">
+            <div class="row-label">
+                <svg class="row-icon" viewBox="0 0 16 16"><path d="M8 1V15M1 8H15M13.5 10.5L11 8L13.5 5.5M2.5 5.5L5 8L2.5 10.5M10.5 2.5L8 5L5.5 2.5M5.5 13.5L8 11L10.5 13.5" stroke="#5A5A5A" stroke-width="1.5"/></svg>
+                <span>Snowfall</span>
+            </div>
+            <div class="switch-container" id="snowSwitch">
+                <input type="text" id="snowEmojiInput" placeholder="❄️" maxlength="2">
+                <div class="switch-track active" id="snowSwitchTrack"><div class="switch-knob"></div></div>
+            </div>
+        </div>
+
+        <div class="ui-row">
+            <div class="row-label">
+                <svg class="row-icon" viewBox="0 0 16 16"><path d="M7.99996 1.16663C4.22596 1.16663 1.16663 4.22596 1.16663 7.99996C1.16663 11.774 4.22596 14.8333 7.99996 14.8333C11.774 14.8333 14.8333 11.774 14.8333 7.99996C14.8333 4.22596 11.774 1.16663 7.99996 1.16663ZM7.99996 2.16663C11.2216 2.16663 13.8333 4.77829 13.8333 7.99996C13.8333 11.2216 11.2216 13.8333 7.99996 13.8333C4.77829 13.8333 2.16663 11.2216 2.16663 7.99996C2.16663 4.77829 4.77829 2.16663 7.99996 2.16663Z"/><path d="M8.00002 4.5V8.33333L5.37602 7.07367L7.50002 7.36167V5Z"/></svg>
+                <span>Timer</span>
+            </div>
+            <div class="timer-tag" id="timerText">5:00</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const CONFIG = {
+    fogMaxOpacity: 0.94,
+    fogRestoreRate: 0.002,  // 自动回雾速度
+    fogPauseDuration: 3000, // 擦拭后暂停恢复的时长
+    wipeSize: 50,           // 擦拭笔触
+    handSmoothing: 0.2,     // 笔触平滑度
+    wipeActivationDelay: 800,
+    breathLow: 0.03,        // 低档起雾强度
+    breathHigh: 0.08,       // 高档起雾强度
+    cameraBlur: 'blur(5px) brightness(0.8)',
+    snowCount: 60
+};
+
+const state = {
+    isCameraRunning: false,
+    isSnowEnabled: true,
+    breathLevel: 'low',
+    timerSeconds: 300,
+    lastTick: Date.now(),
+    lastWipeTime: 0,
+    handDetectedTime: 0,
+    smoothedFinger: { x: 0, y: 0 }
+};
+
+let canvas, ctx, fogCanvas, fogCtx, videoElement, hands, faceMesh, cameraInst;
+let handLandmarks = null, faceLandmarks = null;
+
+// --- 初始化 ---
+function init() {
+    canvas = document.getElementById('mainCanvas');
+    ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    fogCanvas = document.createElement('canvas');
+    fogCanvas.width = canvas.width;
+    fogCanvas.height = canvas.height;
+    fogCtx = fogCanvas.getContext('2d');
+    
+    videoElement = document.getElementById('inputVideo');
+    
+    resetFog(0.85);
+    initSnow();
+    setupModels();
+    setupUI();
+    requestAnimationFrame(renderLoop);
+}
+
+function resetFog(alpha) {
+    fogCtx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+    fogCtx.fillStyle = `rgba(220, 230, 245, ${alpha})`;
+    fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+}
+
+// --- 模型加载 ---
+function setupModels() {
+    hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7 });
+    hands.onResults(res => handLandmarks = res.multiHandLandmarks?.[0]);
+
+    faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+    faceMesh.setOptions({ refineLandmarks: true, minDetectionConfidence: 0.7 });
+    faceMesh.onResults(res => faceLandmarks = res.multiFaceLandmarks?.[0]);
+
+    cameraInst = new Camera(videoElement, {
+        onFrame: async () => {
+            if (state.isCameraRunning) {
+                await hands.send({image: videoElement});
+                await faceMesh.send({image: videoElement});
+            }
+        },
+        width: 1280, height: 720
+    });
+    document.getElementById('loading').style.display = 'none';
+}
+
+// --- 交互逻辑 ---
+function processInteraction() {
+    const now = Date.now();
+
+    // 1. 哈气检测 (基于嘴部距离)
+    if (faceLandmarks) {
+        const top = faceLandmarks[13], bot = faceLandmarks[14];
+        const dist = Math.abs(top.y - bot.y);
+        if (dist > 0.03) { // 嘴巴张开
+            const x = (1 - top.x) * fogCanvas.width;
+            const y = top.y * fogCanvas.height;
+            const strength = state.breathLevel === 'low' ? CONFIG.breathLow : CONFIG.breathHigh;
+            addBreathFog(x, y, strength);
+        }
+    }
+
+    // 2. 擦拭检测
+    if (handLandmarks) {
+        if (state.handDetectedTime === 0) state.handDetectedTime = now;
+        
+        const tip = handLandmarks[8];
+        const tx = (1 - tip.x) * canvas.width;
+        const ty = tip.y * canvas.height;
+
+        if (now - state.handDetectedTime > CONFIG.wipeActivationDelay) {
+            state.smoothedFinger.x += (tx - state.smoothedFinger.x) * CONFIG.handSmoothing;
+            state.smoothedFinger.y += (ty - state.smoothedFinger.y) * CONFIG.handSmoothing;
+
+            fogCtx.globalCompositeOperation = 'destination-out';
+            const grad = fogCtx.createRadialGradient(state.smoothedFinger.x, state.smoothedFinger.y, 0, state.smoothedFinger.x, state.smoothedFinger.y, CONFIG.wipeSize);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(0.8, 'rgba(0,0,0,0)');
+            fogCtx.fillStyle = grad;
+            fogCtx.beginPath();
+            fogCtx.arc(state.smoothedFinger.x, state.smoothedFinger.y, CONFIG.wipeSize, 0, Math.PI*2);
+            fogCtx.fill();
+
+            state.lastWipeTime = now;
+            state.timerSeconds = 300; // 擦拭时重置计时器
+        }
+    } else {
+        state.handDetectedTime = 0;
+    }
+
+    // 3. 计时器与自动起雾
+    if (now - state.lastTick >= 1000) {
+        if (!handLandmarks && state.timerSeconds > 0) {
+            state.timerSeconds--;
+            updateTimerUI();
+        }
+        state.lastTick = now;
+    }
+
+    if (now - state.lastWipeTime > CONFIG.fogPauseDuration) {
+        fogCtx.globalCompositeOperation = 'source-over';
+        fogCtx.fillStyle = `rgba(220, 230, 245, ${CONFIG.fogRestoreRate})`;
+        fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+    }
+}
+
+function addBreathFog(x, y, strength) {
+    fogCtx.globalCompositeOperation = 'source-over';
+    const grad = fogCtx.createRadialGradient(x, y, 0, x, y, 150);
+    grad.addColorStop(0, `rgba(230, 240, 255, ${strength})`);
+    grad.addColorStop(1, 'rgba(230, 240, 255, 0)');
+    fogCtx.fillStyle = grad;
+    fogCtx.fillCircle(x, y, 150);
+}
+
+CanvasRenderingContext2D.prototype.fillCircle = function(x, y, r) {
+    this.beginPath(); this.arc(x, y, r, 0, Math.PI*2); this.fill();
+};
+
+function updateTimerUI() {
+    const m = Math.floor(state.timerSeconds / 60);
+    const s = state.timerSeconds % 60;
+    document.getElementById('timerText').innerText = `${m}:${s.toString().padStart(2, '0')}`;
+    if (state.timerSeconds === 0) resetFog(0.9);
+}
+
+// --- 渲染循环 ---
+function renderLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // 背景
+    ctx.save();
+    ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+    ctx.filter = CONFIG.cameraBlur;
+    if (state.isCameraRunning) ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+    else { ctx.fillStyle = "#1a1e26"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.restore();
+
+    // 互动层
+    if (state.isCameraRunning) processInteraction();
+    ctx.globalAlpha = CONFIG.fogMaxOpacity;
+    ctx.drawImage(fogCanvas, 0, 0);
+    ctx.globalAlpha = 1.0;
+
+    // 高光提示
+    if (handLandmarks && state.handDetectedTime > 0) {
+        ctx.beginPath();
+        ctx.arc(state.smoothedFinger.x, state.smoothedFinger.y, 10, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.fill();
+    }
+    
+    drawSnow();
+    requestAnimationFrame(renderLoop);
+}
+
+// --- 雪花逻辑 ---
+let snows = [];
+function initSnow() {
+    snows = Array.from({length: CONFIG.snowCount}, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        s: Math.random() * 2 + 1, v: Math.random() * 1 + 0.5
+    }));
+}
+function drawSnow() {
+    if (!state.isSnowEnabled) return;
+    ctx.fillStyle = "rgba(255,255,255,0.6)";
+    snows.forEach(p => {
+        p.y += p.v; p.x += Math.sin(p.y/30)*0.5;
+        if (p.y > canvas.height) p.y = -10;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill();
+    });
+}
+
+// --- UI 事件 ---
+function setupUI() {
+    document.getElementById('cameraSwitch').onclick = async () => {
+        const track = document.getElementById('cameraSwitchTrack');
+        if (!state.isCameraRunning) {
+            await cameraInst.start();
+            state.isCameraRunning = true;
+            track.classList.add('active');
+        } else {
+            await cameraInst.stop();
+            state.isCameraRunning = false;
+            track.classList.remove('active');
+            resetFog(0.85);
+        }
+    };
+
+    document.getElementById('btnLow').onclick = function() {
+        state.breathLevel = 'low';
+        this.classList.add('active');
+        document.getElementById('btnHigh').classList.remove('active');
+    };
+    document.getElementById('btnHigh').onclick = function() {
+        state.breathLevel = 'high';
+        this.classList.add('active');
+        document.getElementById('btnLow').classList.remove('active');
+    };
+
+    document.getElementById('snowSwitch').onclick = () => {
+        state.isSnowEnabled = !state.isSnowEnabled;
+        document.getElementById('snowSwitchTrack').classList.toggle('active');
+    };
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
